@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using Wafl.Status;
 using NAudio.Wave;
@@ -60,6 +61,10 @@ internal sealed class AudioCaptureService : IAudioCaptureService, IDisposable
     private ICaptureDevice? _device;
     private volatile bool _recording;
 
+    // Stopwatch timestamp of the last recording ending by itself, or 0. Written before _recording is
+    // cleared, so the hook thread never sees a finished recording without it.
+    private long _stoppedByItselfAt;
+
     private MemoryStream? _buffer;
     private bool _limitReached;
     private bool _disposed;
@@ -79,6 +84,9 @@ internal sealed class AudioCaptureService : IAudioCaptureService, IDisposable
     public event EventHandler<byte[]>? CaptureCompleted;
 
     public bool IsRecording => _recording;
+
+    public TimeSpan? SinceStoppedByItself =>
+        Interlocked.Read(ref _stoppedByItselfAt) is not 0 and var at ? Stopwatch.GetElapsedTime(at) : null;
 
     /// <summary>Raised when no microphone is available — a blocking failure for capture.</summary>
     public event EventHandler? MicrophoneUnavailable;
@@ -170,6 +178,7 @@ internal sealed class AudioCaptureService : IAudioCaptureService, IDisposable
         _heardSpeech = false;
         _notHearing = false;
         _warnedThisRecording = false;
+        Interlocked.Exchange(ref _stoppedByItselfAt, 0);
         _device = _deviceFactory.Create(deviceNumber);
         _device.DataAvailable += OnDataAvailable;
         _device.RecordingStopped += OnRecordingStopped;
@@ -236,6 +245,7 @@ internal sealed class AudioCaptureService : IAudioCaptureService, IDisposable
         // Stop here, on the capture thread: the push-to-talk release may never come (a stuck key).
         // The device flushes and raises RecordingStopped, which transcribes what was captured; the
         // eventual release finds no recorder and is a no-op.
+        Interlocked.Exchange(ref _stoppedByItselfAt, Stopwatch.GetTimestamp());
         _recording = false;
         _limitReached = true;
         Log.Warning(
@@ -284,6 +294,12 @@ internal sealed class AudioCaptureService : IAudioCaptureService, IDisposable
     {
         byte[] pcm = _buffer is { } buffer ? buffer.ToArray() : [];
         SetNotHearing(false);
+        if (_recording)
+        {
+            // Nobody asked it to stop: the microphone failed or was unplugged.
+            Interlocked.Exchange(ref _stoppedByItselfAt, Stopwatch.GetTimestamp());
+        }
+
         TeardownRecorder();
         _status.Report(AppStatus.Idle);
 

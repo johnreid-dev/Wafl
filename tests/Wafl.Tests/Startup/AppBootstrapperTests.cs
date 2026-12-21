@@ -61,6 +61,8 @@ public class AppBootstrapperTests
 
         public bool IsRecording => false;
 
+        public TimeSpan? SinceStoppedByItself => null;
+
         public void Start()
         {
         }

@@ -13,6 +13,12 @@ internal interface IAudioCaptureService
     /// <summary>True while the microphone is recording, including between toggle presses.</summary>
     bool IsRecording { get; }
 
+    /// <summary>
+    /// How long ago the last recording ended without a <see cref="Stop"/> or <see cref="Cancel"/> (the time
+    /// limit, or the microphone failing), or <c>null</c> if it didn't. Cleared by the next <see cref="Start"/>.
+    /// </summary>
+    TimeSpan? SinceStoppedByItself { get; }
+
     /// <summary>Begins capturing. A no-op if already recording.</summary>
     void Start();
 

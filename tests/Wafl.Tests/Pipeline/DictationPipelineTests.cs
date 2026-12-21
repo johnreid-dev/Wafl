@@ -92,6 +92,48 @@ public class DictationPipelineTests
     }
 
     [Fact]
+    public void Toggle_PressJustAfterAutomaticStop_IsSwallowedOnce_ThenTheNextStarts()
+    {
+        var capture = new FakeCapture();
+        var transcription = new FakeTranscription { IsReady = true };
+        using var pipeline = new DictationPipeline(capture, transcription, new FakeInjector(), DiscordModeOff, DiscordForeground);
+        var toggleHook = new PushToTalkHook();
+        pipeline.Attach(toggleHook, toggleDictation: true);
+        toggleHook.ProcessKey(WM_KEYDOWN, VK_RWIN);
+        toggleHook.ProcessKey(WM_KEYUP, VK_RWIN);
+        capture.WaitForStart().Should().BeTrue();
+
+        capture.SinceStoppedByItself = TimeSpan.FromSeconds(1);
+        capture.IsRecording = false;
+
+        toggleHook.ProcessKey(WM_KEYDOWN, VK_RWIN); // meant to stop
+        toggleHook.ProcessKey(WM_KEYUP, VK_RWIN);
+        toggleHook.CanCancel!().Should().BeFalse();
+
+        toggleHook.ProcessKey(WM_KEYDOWN, VK_RWIN);
+        capture.WaitForStart().Should().BeTrue();
+        capture.StartCount.Should().Be(2);
+    }
+
+    [Fact]
+    public void Toggle_TakesALateStop_OnlySoonAfterAnAutomaticStop()
+    {
+        var capture = new FakeCapture();
+        var toggle = new DictationToggle(capture);
+        toggle.RequestStart();
+        toggle.StartHandled();
+
+        toggle.TakeLateStop().Should().BeFalse(); // the microphone never opened: a retry must start
+
+        capture.SinceStoppedByItself = DictationToggle.LateStopWindow + TimeSpan.FromMilliseconds(1);
+        toggle.TakeLateStop().Should().BeFalse();
+
+        capture.SinceStoppedByItself = DictationToggle.LateStopWindow;
+        toggle.TakeLateStop().Should().BeTrue();
+        toggle.TakeLateStop().Should().BeFalse();
+    }
+
+    [Fact]
     public void PttPressed_WhenTranscriptionReady_StartsCapture()
     {
         var capture = new FakeCapture();
@@ -655,6 +697,8 @@ public class DictationPipelineTests
         private int _cancelCount;
 
         public bool IsRecording { get; set; }
+
+        public TimeSpan? SinceStoppedByItself { get; set; }
 
         public int StartCount => Volatile.Read(ref _startCount);
 

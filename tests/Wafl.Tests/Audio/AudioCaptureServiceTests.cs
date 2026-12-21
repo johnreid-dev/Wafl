@@ -238,6 +238,50 @@ public class AudioCaptureServiceTests
     }
 
     [Fact]
+    public void SinceStoppedByItself_IsSetByTheLimitOrAFault_AndClearedByTheNextStart()
+    {
+        var device = new FakeCaptureDevice();
+        using var service = new AudioCaptureService(
+            new RecordingStatusReporter(),
+            new FakeCaptureDeviceFactory(device),
+            maximumClipDuration: TimeSpan.FromMilliseconds(100));
+
+        service.Start();
+        device.EmitData(new byte[4_000]);
+        service.SinceStoppedByItself.Should().NotBeNull();
+        device.CompleteRecording();
+        service.SinceStoppedByItself.Should().NotBeNull();
+
+        service.Start();
+        service.SinceStoppedByItself.Should().BeNull();
+        device.CompleteRecording(new InvalidOperationException("device fault"));
+        service.SinceStoppedByItself.Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SinceStoppedByItself_IsNullWhenAskedToStop(bool cancel)
+    {
+        var device = new FakeCaptureDevice();
+        using var service = new AudioCaptureService(new RecordingStatusReporter(), new FakeCaptureDeviceFactory(device));
+
+        service.Start();
+        if (cancel)
+        {
+            service.Cancel();
+        }
+        else
+        {
+            service.Stop();
+        }
+
+        device.CompleteRecording();
+
+        service.SinceStoppedByItself.Should().BeNull();
+    }
+
+    [Fact]
     public void Stop_WhenNotRecording_IsNoOp()
     {
         using var service = new AudioCaptureService(new RecordingStatusReporter(), new FakeCaptureDeviceFactory(new FakeCaptureDevice()));

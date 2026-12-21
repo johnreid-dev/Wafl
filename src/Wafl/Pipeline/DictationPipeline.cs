@@ -142,6 +142,11 @@ internal sealed class DictationPipeline : IDisposable
             return;
         }
 
+        if (_toggle?.TakeLateStop() == true)
+        {
+            return;
+        }
+
         // Until the model is warm, a press does nothing — there is nothing to transcribe into. Both the
         // readiness check and the enqueue are non-blocking, so the hook thread returns immediately and
         // the actual _capture.Start() runs on the worker.

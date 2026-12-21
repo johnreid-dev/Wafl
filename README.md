@@ -95,7 +95,8 @@ notification saying Wafl didn't hear anything instead.
 
 Wafl ignores recordings shorter than the minimum length. When you press once to start, the length
 is measured between presses. Recording stops automatically at 5 minutes. What you said is still
-transcribed, and a notification says so.
+transcribed, and a notification says so. If you press to stop within 2 seconds of that, Wafl ignores
+the press rather than starting a new recording.
 
 ## Tray menu
 

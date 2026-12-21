@@ -5,6 +5,10 @@ GitHub release notes.
 
 ## Unreleased
 
+- With **Press once to start dictation and again to stop** on, pressing just after a recording stops by itself no longer starts a new one.
+- Wafl no longer adds a question mark to statements such as "What's interesting is…" or "Should you need anything, let me know", and recognises more questions, such as "Is the build broken".
+- The **History** tab shows dates and times in your Windows region's format.
+
 ## 0.8.0 (19 Dec 2026)
 
 - Wafl now adds a missing question mark to common questions, even when they end a longer dictation.

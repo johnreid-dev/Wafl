@@ -1,6 +1,7 @@
 <UserControl x:Class="Wafl.Settings.HistoryPanel" x:ClassModifier="internal"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:globalization="clr-namespace:System.Globalization;assembly=System.Runtime">
     <UserControl.Resources>
         <ResourceDictionary Source="/Wafl;component/Settings/SettingsStyles.xaml" />
     </UserControl.Resources>
@@ -21,7 +22,8 @@
                     <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0"
                             Margin="0,10,0,0" Padding="0,12,0,4">
                         <StackPanel>
-                            <TextBlock Text="{Binding Timestamp, StringFormat={}{0:g}}"
+                            <!-- WPF formats dates as en-US unless told to use the Windows region. -->
+                            <TextBlock Text="{Binding Timestamp, StringFormat={}{0:g}, ConverterCulture={x:Static globalization:CultureInfo.CurrentCulture}}"
                                        Foreground="{StaticResource MutedBrush}" FontSize="12" />
                             <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,6,0,10" FontSize="14" />
                             <DockPanel>

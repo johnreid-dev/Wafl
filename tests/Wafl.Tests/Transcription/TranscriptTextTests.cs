@@ -31,6 +31,18 @@ public class TranscriptTextTests
     [InlineData("Where’s the file")]
     [InlineData("Yeah, well, are we ready")]
     [InlineData("Am I missing anything")]
+    [InlineData("Is the build broken")]
+    [InlineData("Are the tests passing")]
+    [InlineData("Does the installer work")]
+    [InlineData("Does anyone know why")]
+    [InlineData("Was it like this before")]
+    [InlineData("Can the user undo it")]
+    [InlineData("Which one should we use")]
+    [InlineData("Should we ship it, or wait")]
+    [InlineData("What's happening")]
+    [InlineData("What do you think is wrong")]
+    [InlineData("What's the reason the build is failing")]
+    [InlineData("What's wrong with the test that is failing")]
     public void EnsureTerminalPunctuation_RecognisesDirectQuestions(string input)
     {
         TranscriptText.EnsureTerminalPunctuation(input).Should().Be(input + "?");
@@ -55,6 +67,16 @@ public class TranscriptTextTests
     [InlineData("Do that first")]
     [InlineData("How long it takes depends on the model")]
     [InlineData("What island life taught me")]
+    [InlineData("What's interesting is that it works on the CPU")]
+    [InlineData("What's more, the tests pass")]
+    [InlineData("What is needed is a restart")]
+    [InlineData("What was said was wrong")]
+    [InlineData("What would help is a restart")]
+    [InlineData("Who’s on call is up to you")]
+    [InlineData("Should you need anything, let me know")]
+    [InlineData("Should the build fail, tell me")]
+    [InlineData("Do these first")]
+    [InlineData("Which is what I meant")]
     public void EnsureTerminalPunctuation_LeavesStatementsAndCommandsAsStatements(string input)
     {
         TranscriptText.EnsureTerminalPunctuation(input).Should().Be(input + ".");
