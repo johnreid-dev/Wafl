@@ -93,10 +93,11 @@ off, a notification says so instead.) Once you've started talking, pauses don't 
 silent recording is never pasted; one too short to have shown the warning (a muted "yes") gets a
 notification saying Wafl didn't hear anything instead.
 
-Wafl ignores recordings shorter than the minimum length. When you press once to start, the length
-is measured between presses. Recording stops automatically at 5 minutes. What you said is still
-transcribed, and a notification says so. If you press to stop within 2 seconds of that, Wafl ignores
-the press rather than starting a new recording.
+Wafl ignores recordings shorter than the minimum length. When you press once to start, the length is
+measured between presses, and a second press within a fifth of a second of letting go is ignored,
+because worn mouse buttons can register one click as two. Recording stops automatically at 5
+minutes. What you said is still transcribed, and a notification says so. If you press to stop within
+2 seconds of that, Wafl ignores the press rather than starting a new recording.
 
 ## Tray menu
 

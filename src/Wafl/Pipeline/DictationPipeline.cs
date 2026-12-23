@@ -44,6 +44,7 @@ internal sealed class DictationPipeline : IDisposable
     private readonly Func<bool> _isDiscordForeground;
     private readonly IClipRecorder? _clipRecorder;
     private readonly IUnsureWordRecorder? _unsureWords;
+    private readonly TimeProvider? _clock;
 
     // Read on each dictation, so a tray toggle or a Settings save applies to the next one. Returns
     // TranscriptReplacer.None while replacements are switched off.
@@ -84,8 +85,10 @@ internal sealed class DictationPipeline : IDisposable
         Func<bool> isDiscordForeground,
         IClipRecorder? clipRecorder = null,
         Func<TranscriptReplacer>? replacements = null,
-        IUnsureWordRecorder? unsureWords = null)
+        IUnsureWordRecorder? unsureWords = null,
+        TimeProvider? clock = null)
     {
+        _clock = clock;
         _capture = capture;
         _unsureWords = unsureWords;
         _replacements = replacements ?? (static () => TranscriptReplacer.None);
@@ -110,7 +113,7 @@ internal sealed class DictationPipeline : IDisposable
     public void Attach(IPushToTalkHook hook, bool toggleDictation = false)
     {
         _hook = hook;
-        _toggle = toggleDictation ? new DictationToggle(_capture) : null;
+        _toggle = toggleDictation ? new DictationToggle(_capture, _clock) : null;
         hook.CanCancel = _toggle is null ? null : _toggle.IsActive;
         hook.PttPressed += OnPttPressed;
         hook.PttReleased += OnPttReleased;
@@ -135,6 +138,14 @@ internal sealed class DictationPipeline : IDisposable
 
     private void OnPttPressed(object? sender, EventArgs e)
     {
+        // Before anything else: a bounce would otherwise undo the press it follows, closing a microphone
+        // that has just opened or opening one that has just closed.
+        if (_toggle?.IsBounce() == true)
+        {
+            _signals.Writer.TryWrite(PttSignal.Bounce);
+            return;
+        }
+
         if (_toggle?.IsActive() == true)
         {
             _toggle?.End();
@@ -167,7 +178,10 @@ internal sealed class DictationPipeline : IDisposable
         if (_toggle is null)
         {
             _signals.Writer.TryWrite(PttSignal.Stop);
+            return;
         }
+
+        _toggle.Released();
     }
 
     // Queued like press and release, so a cancel lands after the Start it cancels; the release that
@@ -201,6 +215,12 @@ internal sealed class DictationPipeline : IDisposable
                         break;
                     case PttSignal.Stop:
                         _capture.Stop();
+                        break;
+                    case PttSignal.Bounce:
+                        // Logged here rather than in the hook callback, which mustn't wait on the disk.
+                        Log.Information(
+                            "Ignored a toggle press within {WindowMs:F0} ms of the last release (button bounce)",
+                            DictationToggle.BounceWindow.TotalMilliseconds);
                         break;
                     default:
                         _capture.Cancel();
@@ -340,5 +360,6 @@ internal sealed class DictationPipeline : IDisposable
         Start,
         Stop,
         Cancel,
+        Bounce,
     }
 }

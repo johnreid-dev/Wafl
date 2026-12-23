@@ -29,18 +29,21 @@ public class DictationPipelineTests
     public void Toggle_StopsOnSecondPress_EvenWhenPressedQuickly()
     {
         var capture = new FakeCapture();
+        var clock = new ManualClock();
         var transcription = new FakeTranscription { IsReady = true };
-        using var pipeline = new DictationPipeline(capture, transcription, new FakeInjector(), DiscordModeOff, DiscordForeground);
+        using var pipeline = new DictationPipeline(capture, transcription, new FakeInjector(), DiscordModeOff, DiscordForeground, clock: clock);
         var hook = new PushToTalkHook();
         pipeline.Attach(hook, toggleDictation: true);
 
         hook.ProcessKey(WM_KEYDOWN, VK_RWIN);
         hook.ProcessKey(WM_KEYDOWN, VK_RWIN); // auto-repeat
         hook.ProcessKey(WM_KEYUP, VK_RWIN);
+        clock.Advance(DictationToggle.BounceWindow);
         hook.ProcessKey(WM_KEYDOWN, VK_RWIN);
 
         capture.WaitForStop().Should().BeTrue();
         hook.ProcessKey(WM_KEYUP, VK_RWIN);
+        clock.Advance(DictationToggle.BounceWindow);
         hook.ProcessKey(WM_KEYDOWN, VK_RWIN);
         hook.ProcessKey(WM_KEYDOWN, VK_ESCAPE);
         capture.WaitForCancel(TimeSpan.FromSeconds(2)).Should().BeTrue();
@@ -52,8 +55,9 @@ public class DictationPipelineTests
     public void Toggle_MouseReleaseKeepsRecording_EscapeCancelsAndNextPressStartsAgain()
     {
         var capture = new FakeCapture();
+        var clock = new ManualClock();
         var transcription = new FakeTranscription { IsReady = true };
-        using var pipeline = new DictationPipeline(capture, transcription, new FakeInjector(), DiscordModeOff, DiscordForeground);
+        using var pipeline = new DictationPipeline(capture, transcription, new FakeInjector(), DiscordModeOff, DiscordForeground, clock: clock);
         var button = PttMouseButton.Middle;
         var hook = new MousePushToTalkHook(button);
         pipeline.Attach(hook, toggleDictation: true);
@@ -66,8 +70,10 @@ public class DictationPipelineTests
         capture.StopCount.Should().Be(0);
 
         hook.ProcessKey(WM_KEYDOWN, VK_ESCAPE).Should().BeFalse();
+        clock.Advance(DictationToggle.BounceWindow);
         hook.ProcessMouse(button.DownMessage, 0);
         hook.ProcessMouse(button.UpMessage, 0);
+        clock.Advance(DictationToggle.BounceWindow);
         hook.ProcessMouse(button.DownMessage, 0);
         capture.WaitForStop().Should().BeTrue();
         capture.StartCount.Should().Be(2);
@@ -95,8 +101,9 @@ public class DictationPipelineTests
     public void Toggle_PressJustAfterAutomaticStop_IsSwallowedOnce_ThenTheNextStarts()
     {
         var capture = new FakeCapture();
+        var clock = new ManualClock();
         var transcription = new FakeTranscription { IsReady = true };
-        using var pipeline = new DictationPipeline(capture, transcription, new FakeInjector(), DiscordModeOff, DiscordForeground);
+        using var pipeline = new DictationPipeline(capture, transcription, new FakeInjector(), DiscordModeOff, DiscordForeground, clock: clock);
         var toggleHook = new PushToTalkHook();
         pipeline.Attach(toggleHook, toggleDictation: true);
         toggleHook.ProcessKey(WM_KEYDOWN, VK_RWIN);
@@ -106,12 +113,69 @@ public class DictationPipelineTests
         capture.SinceStoppedByItself = TimeSpan.FromSeconds(1);
         capture.IsRecording = false;
 
+        clock.Advance(DictationToggle.BounceWindow);
         toggleHook.ProcessKey(WM_KEYDOWN, VK_RWIN); // meant to stop
         toggleHook.ProcessKey(WM_KEYUP, VK_RWIN);
         toggleHook.CanCancel!().Should().BeFalse();
 
+        clock.Advance(DictationToggle.BounceWindow);
         toggleHook.ProcessKey(WM_KEYDOWN, VK_RWIN);
         capture.WaitForStart().Should().BeTrue();
+        capture.StartCount.Should().Be(2);
+    }
+
+    [Fact]
+    public void Toggle_BouncingButton_CountsAsOnePress()
+    {
+        var capture = new FakeCapture();
+        var clock = new ManualClock();
+        var transcription = new FakeTranscription { IsReady = true };
+        using var pipeline = new DictationPipeline(capture, transcription, new FakeInjector(), DiscordModeOff, DiscordForeground, clock: clock);
+        var button = PttMouseButton.Middle;
+        var hook = new MousePushToTalkHook(button);
+        pipeline.Attach(hook, toggleDictation: true);
+
+        // Each click arrives as three, the last one further from the first than the window is long.
+        void BouncingClick()
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                hook.ProcessMouse(button.DownMessage, 0).Should().BeTrue();
+                clock.Advance(TimeSpan.FromMilliseconds(30));
+                hook.ProcessMouse(button.UpMessage, 0).Should().BeTrue();
+                clock.Advance(DictationToggle.BounceWindow - TimeSpan.FromMilliseconds(1));
+            }
+        }
+
+        BouncingClick();
+        capture.WaitForStart().Should().BeTrue();
+        hook.CanCancel!().Should().BeTrue();
+
+        clock.Advance(TimeSpan.FromSeconds(3));
+        BouncingClick();
+        capture.WaitForStop().Should().BeTrue();
+        hook.CanCancel!().Should().BeFalse();
+
+        pipeline.Dispose(); // drains the queue, so a stray start or stop would be counted
+        capture.StartCount.Should().Be(1);
+        capture.StopCount.Should().Be(1);
+    }
+
+    [Fact]
+    public void HoldToTalk_PressSoonAfterARelease_StillStarts()
+    {
+        var capture = new FakeCapture();
+        var transcription = new FakeTranscription { IsReady = true };
+        using var pipeline = new DictationPipeline(
+            capture, transcription, new FakeInjector(), DiscordModeOff, DiscordForeground, clock: new ManualClock());
+        var hook = new PushToTalkHook();
+        pipeline.Attach(hook);
+
+        hook.ProcessKey(WM_KEYDOWN, VK_RWIN);
+        hook.ProcessKey(WM_KEYUP, VK_RWIN);
+        hook.ProcessKey(WM_KEYDOWN, VK_RWIN);
+
+        pipeline.Dispose();
         capture.StartCount.Should().Be(2);
     }
 
@@ -682,6 +746,17 @@ public class DictationPipelineTests
         // Dispose unsubscribed OnCaptureCompleted, so a late capture completion drives no transcription
         // or injection.
         injector.Injected.Should().BeEmpty();
+    }
+
+    private sealed class ManualClock : TimeProvider
+    {
+        private long _ticks = TimeSpan.TicksPerDay;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => _ticks;
+
+        public void Advance(TimeSpan by) => _ticks += by.Ticks;
     }
 
     private sealed class FakeCapture : IAudioCaptureService

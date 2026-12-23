@@ -67,6 +67,9 @@ One dictation, end to end:
    Both hooks use its `CanCancel` callback for Esc between presses. The pipeline counts queued starts
    until `Start` returns, then checks `IsRecording` so a failed start or automatic stop resets the toggle.
    `TakeLateStop` swallows one press within 2 s of an automatic stop, since it was meant to stop.
+   `IsBounce` ignores a press within 200 ms of the button's last release (switch chatter: a worn mouse
+   button reports one click as two), logged as "Ignored a toggle press". Toggle mode only: when holding,
+   dropping the second press would lose the rest of the dictation.
    The foreground process is snapshotted at the starting press for Discord mode. Esc during dictation
    raises `PttCancelled` (`EscapeCancelGate`, which swallows the whole Esc press); the mouse hook
    installs a keyboard hook too, for that alone. A cancel goes through the same ordered queue and

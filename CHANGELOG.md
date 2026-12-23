@@ -6,6 +6,7 @@ GitHub release notes.
 ## Unreleased
 
 - With **Press once to start dictation and again to stop** on, pressing just after a recording stops by itself no longer starts a new one.
+- With the same setting on, a worn mouse button that registers one click as two no longer closes the microphone as soon as it opens, or opens it again as you stop.
 - Wafl no longer adds a question mark to statements such as "What's interesting is…" or "Should you need anything, let me know", and recognises more questions, such as "Is the build broken".
 - The **History** tab shows dates and times in your Windows region's format.
 
